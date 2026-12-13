@@ -1,0 +1,74 @@
+<!doctype html><html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stage 5 Study Desk</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{--bg:#eef2f7;--card:#fff;--ink:#17233f;--line:#c9d3e3;--blue:#2447c5;--mark:#ffe56b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101728;--card:#1a2338;--ink:#e8edf7;--line:#34415f;--blue:#8da6ff;--mark:#6b5a00;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Trebuchet MS',system-ui,sans-serif}
+main,nav{max-width:860px;margin:auto;padding:12px 16px}nav{display:flex;gap:8px;flex-wrap:wrap}
+h1,h2{font-family:Georgia,serif;line-height:1.2}h2{background:linear-gradient(transparent 60%,var(--mark) 60%);display:inline-block}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+button{cursor:pointer;border-color:var(--blue)}textarea{width:100%;box-sizing:border-box;min-height:90px}
+.row{background:var(--card);border-left:4px solid var(--blue);padding:10px 14px;margin:8px 0}
+.pre{white-space:pre-wrap}progress{width:100%;accent-color:var(--blue)}iframe{width:100%;aspect-ratio:16/9;border:0}
+button:hover{background:var(--bg)}button.go{background:var(--blue);color:var(--card);font-weight:bold}
+button,select,input{min-height:44px}input[type=radio],input[type=checkbox]{min-height:0}:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:1}
+.row{border-radius:0;margin:10px 0}.stats,.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:12px 0}
+.grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-items:start}
+.stats div,.grid details,.opt{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.stats b{display:block;font-size:26px}summary{cursor:pointer;font-size:17px}
+.opt{display:block;margin:8px 0;cursor:pointer}.opt:has(:checked){border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
+.tab[aria-current]{background:var(--ink);color:var(--card)}progress{height:10px}
+</style><nav id="nav"></nav><main id="app"></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let pw=sessionStorage.pw||'',role,subs=[],prog,year=9,L=['','Easy','Intermediate','Advanced','Challenging'];
+async function api(action,d={}){const r=await fetch('/api',{method:'POST',body:JSON.stringify({action,password:pw,...d})});const j=await r.json();if(!r.ok){alert(j.error);throw j}return j}
+function show(h){$('#app').innerHTML=h;window.renderMathInElement?.($('#app'),{delimiters:[{left:'$',right:'$',display:false}]})}
+const sub=id=>subs.find(s=>s.id==id),label=s=>`Year ${s.year} ${esc(s.subject)}: ${esc(s.name)}`;
+async function load(){const c=await api('catalog');role=c.role;subs=c.subtopics;prog=await api('progress');sessionStorage.pw=pw}
+function login(){$('#nav').innerHTML='';show('<h1>Stage 5 Study Desk</h1><input id="p" type="password" placeholder="Password"> <button class="go" onclick="signIn()">Sign in</button>')}
+async function signIn(){pw=$('#p').value;await load();start()}
+function start(){$('#nav').innerHTML='<button onclick="home()">Subjects</button><button onclick="report()">Progress</button>'+(role=='admin'?'<button onclick="admin()">Manage content</button>':'')+'<button onclick="sessionStorage.clear();location.reload()">Sign out</button>';role=='student'?home():report()}
+async function home(){await load();const weak=prog.topics.filter(t=>t.pct<70).sort((a,b)=>a.pct-b.pct).slice(0,3),open=prog.sessions.filter(s=>s.done<s.size).slice(0,3);
+show(`<h1>What are you working on?</h1><div class="stats"><div><b>${prog.sessions.length}</b>practice sessions</div><div><b>${prog.sessions.reduce((n,s)=>n+s.done,0)}</b>questions answered</div><div><b>${prog.topics.length}</b>subtopics practised</div></div>
+${open.map(s=>`<div class="row">Unfinished: ${label(sub(s.subtopic_id))} (${s.done}/${s.size}) <button class="go" onclick="run(${s.id})">Continue</button></div>`).join('')}
+${weak.map(t=>`<div class="row">Practise again: ${label(sub(t.id))} (${t.pct}%) <button onclick="topic(${t.id})">Open</button></div>`).join('')}
+${subs.filter(s=>s.focus).map(s=>`<div class="row">Chosen by your parent: ${label(s)} <button onclick="topic(${s.id})">Open</button></div>`).join('')}
+<select onchange="year=+this.value;list()"><option value="9">Year 9 revision</option><option value="10" ${year==10?'selected':''}>Year 10 preview and practice</option></select> <input id="f" placeholder="Search subject or subtopic" oninput="list()"><div id="l"></div>`);list()}
+function list(){const f=$('#f').value.toLowerCase(),g={};subs.filter(s=>s.year==year&&`${s.subject} ${s.topic} ${s.name}`.toLowerCase().includes(f)).forEach(s=>((g[s.subject]??={})[s.topic]??=[]).push(s));
+const icon={Mathematics:'📐',English:'📖',Science:'🔬',Geography:'🌏',History:'🏛️',Commerce:'💼',PDHPE:'🏃',Technology:'🛠️','Visual Arts':'🎨',Music:'🎵',Languages:'💬'};
+$('#l').innerHTML='<div class="grid">'+Object.entries(g).map(([n,t])=>`<details ${f?'open':''}><summary>${icon[n]||'🧠'} <b>${esc(n)}</b></summary>${Object.entries(t).map(([k,v])=>`<p>${esc(k)}<br>${v.map(s=>`<button onclick="topic(${s.id})">${esc(s.name)} (${s.questions})</button> `).join('')}</p>`).join('')}</details>`).join('')+'</div>'+(Object.keys(g).length?'':'<p>No matches. Try another word.</p>')}
+function topic(id,tab='guide'){const s=sub(id),yt=s.video.match(/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/);
+const body={video:yt?`<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" title="${esc(s.name)} video" allowfullscreen></iframe>`:`<p>No video added yet. <a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('NSW year '+s.year+' '+s.name)}">Search YouTube</a></p>`,
+guide:`<div class="pre">${esc(s.guide||'No guide added yet.')}</div>`,examples:s.examples.map(e=>`<div class="row pre">${esc(e)}</div>`).join('')||'<p>No examples added yet.</p>',notes:`<div class="pre">${esc(s.notes||'No notes added yet.')}</div>`};
+show(`<h2>${esc(s.name)}</h2><p>${label(s)}</p>${['video','guide','examples','notes'].map(t=>`<button class="tab" ${t==tab?'aria-current="true"':''} onclick="topic(${id},'${t}')">${t}</button> `).join('')}${body[tab]}
+${role=='student'?`<p><select id="n">${[10,20,30,50].map(n=>`<option ${n==20?'selected':''}>${n}</option>`).join('')}</select> <select id="d"><option value="0">Mixed</option>${[1,2,3,4].map(i=>`<option value="${i}">${L[i]}</option>`).join('')}</select> <button class="go" onclick="begin(${id})">Start practice</button></p>`:''}`)}
+async function begin(id){run((await api('start',{subtopic:id,size:+$('#n').value,difficulty:+$('#d').value})).id)}
+async function run(id,at){const s=await api('session',{id}),qs=s.questions;let i=at??qs.findIndex(q=>q.given===undefined);if(i<0||i>=qs.length)return summary(id);const q=qs[i],done=q.given!==undefined;
+show(`<progress value="${i}" max="${qs.length}"></progress><p>Question ${i+1} of ${qs.length}, ${L[q.difficulty]}</p><h3 class="pre">${esc(q.prompt)}</h3>
+${q.options?q.options.map(o=>`<label class="opt"><input type="radio" name="o" value="${esc(o)}"> ${esc(o)}</label>`).join(''):'<textarea id="a"></textarea>'}
+${done?`<div class="row">${q.correct?'Correct.':'Not yet.'} ${q.explanation?`<div class="pre">Answer: ${esc(q.answer)}\n${esc(q.explanation)}</div>`:'Check your working and try once more.'}</div>`:''}
+<div id="m"></div>${q.correct||q.answer!==undefined?'':`<button class="go" onclick="send(${id},${q.id},${i},'${q.type}')">Check answer</button> `}<button onclick="run(${id},${i+1})">Next</button>`)}
+let held;
+async function send(id,question,i,type){const given=($('#a')||$('input[name=o]:checked'))?.value;if(!given?.trim())return;
+const r=await api('answer',{id,question,given});if(type=='self'){held=given;$('#m').innerHTML=`<div class="row pre">${esc(r.model)}</div><p>Did your answer cover this? <button onclick="self(${id},${question},${i},true)">Yes</button> <button onclick="self(${id},${question},${i},false)">Not yet</button></p>`}else run(id,i)}
+async function self(id,question,i,v){await api('answer',{id,question,given:held,self:v});run(id,i)}
+async function summary(id){const s=await api('session',{id}),qs=s.questions,d=qs.filter(q=>q.given!==undefined),first=d.filter(q=>q.correct&&q.tries==1).length,retry=d.filter(q=>q.correct&&q.tries>1).length,pct=Math.round(100*first/(d.length||1));
+show(`<h2>Session summary</h2><p>${label(sub(s.subtopic))}</p><p>${d.length} attempted, ${first} correct first time (${pct}%), ${retry} correct after retry, ${d.length-first-retry} to practise.</p>
+<p>${pct>=80?'You have this well. Try Advanced or Challenging next.':'Reread the guide and examples, then try an easier set.'} <button onclick="topic(${s.subtopic})">Back to subtopic</button></p>
+${qs.map(q=>`<div class="row pre">${esc(q.prompt)}\nYour answer: ${esc(q.given??'skipped')}${q.answer!==undefined?`\nCorrect answer: ${esc(q.answer)}\n${esc(q.explanation)}`:''}</div>`).join('')}`)}
+async function report(){await load();const t=Object.fromEntries(prog.topics.map(x=>[x.id,x]));const boss=role!='student';
+show(`<h2>Progress</h2>${prog.topics.map(x=>`<div class="row">${label(sub(x.id))}: ${x.pct}% first try, ${x.attempted} attempts<progress value="${x.pct}" max="100"></progress>${x.pct<70?'Needs more practice':x.pct>=85?'Strong':'Developing'}</div>`).join('')||'<p>No practice yet.</p>'}
+<h2>Sessions</h2>${prog.sessions.map(s=>`<div class="row">${new Date(s.created).toLocaleDateString('en-AU')} ${label(sub(s.subtopic_id))}: ${s.correct}/${s.done} correct, ${s.done}/${s.size} done <button onclick="summary(${s.id})">Review</button></div>`).join('')}
+${boss?`<h2>Not yet practised</h2>${subs.filter(s=>!t[s.id]).map(s=>`<div><label><input type="checkbox" ${s.focus?'checked':''} onchange="api('focus',{subtopic:${s.id},on:this.checked})"> Set ${label(s)}</label></div>`).join('')}<h2>Practised: set extra practice</h2>${subs.filter(s=>t[s.id]).map(s=>`<div><label><input type="checkbox" ${s.focus?'checked':''} onchange="api('focus',{subtopic:${s.id},on:this.checked})"> ${label(s)}</label></div>`).join('')}`:''}`)}
+function admin(){show(`<h2>Manage content</h2><select id="s" onchange="pick()"><option value="">New subtopic</option>${subs.map(s=>`<option value="${s.id}">${label(s)}</option>`).join('')}</select><p>Subtopic (examples is a list of strings; video is a YouTube link)</p><textarea id="t"></textarea><button onclick="save('saveSubtopic','t')">Save subtopic</button>
+<p>Question (difficulty 1–4; type mcq, num, text or self; separate accepted answers with |; include id to edit)</p><textarea id="q"></textarea><button onclick="save('saveQuestion','q')">Save question</button><div id="e"></div>`);pick()}
+async function pick(){const s=sub($('#s').value);$('#t').value=JSON.stringify(s?{year:s.year,subject:s.subject,topic:s.topic,name:s.name,guide:s.guide,examples:s.examples,notes:s.notes,video:s.video}:{year:9,subject:'',topic:'',name:'',guide:'',examples:[],notes:'',video:''},null,2);
+$('#q').value=JSON.stringify({difficulty:1,type:'mcq',prompt:'',options:['',''],answer:'',explanation:''},null,2);
+$('#e').innerHTML=s?(await api('questions',{subtopic:s.id})).map(({uses,pct,subtopic_id,...q})=>`<div class="row">${esc(q.prompt)} (used ${uses}, ${pct??'–'}% correct) <button data-q="${esc(JSON.stringify(q))}" onclick="$('#q').value=this.dataset.q">Edit</button></div>`).join(''):''}
+async function save(a,box){let data;try{data=JSON.parse($('#'+box).value)}catch{return alert('That is not valid JSON. Check quotes and commas.')}if(box=='q'){if(!$('#s').value)return alert('Choose a subtopic first.');if(data.type!='mcq')delete data.options}await api(a,{data,subtopic:+$('#s').value});alert('Saved');await load();admin()}
+pw?load().then(start,login):login();
+</script>
